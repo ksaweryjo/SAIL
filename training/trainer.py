@@ -137,6 +137,7 @@ class Trainer:
         total_a2i_loss = torch.zeros((), device=self.device)
         total_i2a_loss = torch.zeros((), device=self.device)
         n = 0
+        steps = 0
         samples = 0
         t0 = time.time()
         last_batch_time = t0
@@ -166,11 +167,13 @@ class Trainer:
                 self.scheduler.step()
 
             self.global_step += 1
-            total_loss += loss.detach()
-            total_a2i_loss += loss_a2i.detach()
-            total_i2a_loss += loss_i2a.detach()
-            n += 1
-            samples += batch["audio"].size(0)
+            batch_size = batch["audio"].size(0)
+            total_loss += loss.detach() * batch_size
+            total_a2i_loss += loss_a2i.detach() * batch_size
+            total_i2a_loss += loss_i2a.detach() * batch_size
+            n += batch_size
+            steps += 1
+            samples += batch_size
             last_batch_time = time.time() - batch_start
 
             if self.global_step % self.config.log_every_n_steps == 0:
@@ -198,7 +201,7 @@ class Trainer:
         metrics["train/epoch_a2i_loss"] = (total_a2i_loss / max(n, 1)).item()
         metrics["train/epoch_i2a_loss"] = (total_i2a_loss / max(n, 1)).item()
         metrics["performance/epoch_time"] = epoch_time
-        metrics["performance/epoch_steps_per_sec"] = n / max(epoch_time, 1e-12)
+        metrics["performance/epoch_steps_per_sec"] = steps / max(epoch_time, 1e-12)
         metrics["performance/epoch_samples_per_sec"] = (
             samples / max(epoch_time, 1e-12)
         )
@@ -227,10 +230,11 @@ class Trainer:
                 batch["image_ids"],
                 batch["audio_is_cached"],
             )
-            total_loss += loss
-            total_a2i_loss += loss_a2i
-            total_i2a_loss += loss_i2a
-            n += 1
+            batch_size = batch["audio"].size(0)
+            total_loss += loss * batch_size
+            total_a2i_loss += loss_a2i * batch_size
+            total_i2a_loss += loss_i2a * batch_size
+            n += batch_size
             aud_embs.append(audio_emb.cpu())
             img_embs.append(img_emb.cpu())
             image_id_batches.append(batch["image_ids"].cpu())
@@ -283,6 +287,7 @@ class Trainer:
                 state={
                     "epoch": epoch,
                     "model_state_dict": self.model.state_dict(),
+                    "criterion_state_dict": self.criterion.state_dict(),
                     "optimizer_state_dict": self.optimizer.state_dict(),
                     "scheduler_state_dict": (
                         self.scheduler.state_dict()

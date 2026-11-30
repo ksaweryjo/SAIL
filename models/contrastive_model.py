@@ -36,6 +36,14 @@ class ContrastiveModel(nn.Module):
             self.visual_encoder.feature_dim, shared_dim, dropout, projection_type
         )
 
+    def train(self, mode: bool = True) -> "ContrastiveModel":
+        super().train(mode)
+        if self.audio_backbone_frozen:
+            self.audio_encoder.eval()
+        if self.visual_backbone_frozen:
+            self.visual_encoder.eval()
+        return self
+
     def encode_audio(
         self,
         audio: torch.Tensor,

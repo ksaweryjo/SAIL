@@ -294,6 +294,7 @@ def resume_from_checkpoint(
     model: ContrastiveModel,
     optimizer: torch.optim.Optimizer,
     scheduler: torch.optim.lr_scheduler.LambdaLR | None,
+    criterion: InfoNCE_Loss,
     device: str,
 ) -> tuple[int, float]:
     epoch, val_loss = load_checkpoint(
@@ -301,6 +302,7 @@ def resume_from_checkpoint(
         model=model,
         optimizer=optimizer,
         scheduler=scheduler,
+        criterion=criterion,
     )
     model.to(device)
     print(f"Resumed from epoch {epoch}, best_val_loss: {val_loss:.4f}")
@@ -345,7 +347,7 @@ def main() -> None:
 
         if args.resume is not None:
             start_epoch, best_val_loss = resume_from_checkpoint(
-                args.resume, model, optimizer, scheduler, config.device
+                args.resume, model, optimizer, scheduler, criterion, config.device
             )
         else:
             start_epoch, best_val_loss = 1, float("inf")
