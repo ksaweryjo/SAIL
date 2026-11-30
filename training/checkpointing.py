@@ -1,4 +1,5 @@
 import os
+import warnings
 from typing import Any
 
 import torch
@@ -37,6 +38,7 @@ def load_checkpoint(
     model: nn.Module,
     optimizer: Optimizer | None = None,
     scheduler: LRScheduler | None = None,
+    criterion: nn.Module | None = None,
 ) -> tuple[int, float]:
     if not os.path.isfile(checkpoint_path):
         raise FileNotFoundError(f"No checkpoint found at {checkpoint_path}")
@@ -49,6 +51,18 @@ def load_checkpoint(
 
     if scheduler is not None and checkpoint.get("scheduler_state_dict"):
         scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
+
+    if criterion is not None:
+        criterion_state = checkpoint.get("criterion_state_dict")
+        if criterion_state is None:
+            warnings.warn(
+                "Checkpoint has no criterion_state_dict; the criterion will keep "
+                "its initialized state, so this is not an exact training resume.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+        else:
+            criterion.load_state_dict(criterion_state)
 
     best_val_loss = checkpoint.get("best_val_loss", checkpoint["val_loss"])
     return checkpoint["epoch"], best_val_loss
