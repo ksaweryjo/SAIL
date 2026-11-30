@@ -19,6 +19,10 @@ class ContrastiveModel(nn.Module):
         freeze_audio_backbone: bool = False,
     ) -> None:
         super().__init__()
+        if audio_model_name == "custom" and freeze_audio_backbone:
+            raise ValueError(
+                "The custom audio encoder must be trained"
+            )
         self.visual_encoder = VisualEncoder(model_name=visual_model_name)
         self.visual_backbone_frozen = freeze_visual_backbone
         if freeze_visual_backbone:
