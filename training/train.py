@@ -139,14 +139,19 @@ def build_optimizer(
 def build_dataloader(config: Config) -> tuple[DataLoader, DataLoader]:
     train_audio_cache = config.train_audio_embedding_cache
     val_audio_cache = config.val_audio_embedding_cache
-    if config.freeze_audio_backbone:
-        train_audio_cache = train_audio_cache or Path(
-            config.checkpoint_dir, "train_audio_embeddings.pt"
+    if config.advance_audio_transforms and train_audio_cache is not None:
+        raise ValueError(
+            "Advanced audio transforms cannot be used with cached train embeddings."
         )
+    if config.freeze_audio_backbone:
+        if not config.advance_audio_transforms:
+            train_audio_cache = train_audio_cache or Path(
+                config.checkpoint_dir, "train_audio_embeddings.pt"
+            )
         val_audio_cache = val_audio_cache or Path(
             config.checkpoint_dir, "val_audio_embeddings.pt"
         )
-        if not train_audio_cache.is_file():
+        if train_audio_cache is not None and not train_audio_cache.is_file():
             train_audio_cache = None
         if not val_audio_cache.is_file():
             val_audio_cache = None
@@ -175,6 +180,7 @@ def build_dataloader(config: Config) -> tuple[DataLoader, DataLoader]:
         sample_rate=config.sample_rate,
         max_sec=audio_max_sec,
         normalize=config.normalize,
+        advance_audio_transforms=config.advance_audio_transforms,
     )
     val_img_transform = Img_ValTransform(
         size=config.size,
@@ -215,19 +221,22 @@ def build_dataloader(config: Config) -> tuple[DataLoader, DataLoader]:
         )
     elif config.dataset == "flickr":
         if config.freeze_audio_backbone:
-            train_audio_cache = (
-                config.train_audio_embedding_cache
-                or Path(
-                    config.checkpoint_dir, "flickr8k_train_audio_embeddings.pt"
+            if config.advance_audio_transforms:
+                train_audio_cache = None
+            else:
+                train_audio_cache = (
+                    config.train_audio_embedding_cache
+                    or Path(
+                        config.checkpoint_dir, "flickr8k_train_audio_embeddings.pt"
+                    )
                 )
-            )
             val_audio_cache = (
                 config.val_audio_embedding_cache
                 or Path(
                     config.checkpoint_dir, "flickr8k_val_audio_embeddings.pt"
                 )
             )
-            if not train_audio_cache.is_file():
+            if train_audio_cache is not None and not train_audio_cache.is_file():
                 train_audio_cache = None
             if not val_audio_cache.is_file():
                 val_audio_cache = None

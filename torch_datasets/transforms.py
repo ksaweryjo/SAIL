@@ -97,9 +97,12 @@ class Audio_TrainTransform:
         sample_rate: int = 16000,
         max_sec: float = 9.8133,
         normalize: bool = True,
+        advance_audio_transforms: bool = False,
     ) -> None:
         self.max_samp = int(sample_rate * max_sec)
+        self.sample_rate = sample_rate
         self.normalize = normalize
+        self.advance_audio_transforms = advance_audio_transforms
 
     def __call__(self, wav: torch.Tensor) -> Tuple[torch.Tensor, int]:
         n = wav.shape[-1]
@@ -107,11 +110,77 @@ class Audio_TrainTransform:
             start = torch.randint(0, n - self.max_samp + 1, (1,)).item()
             wav = wav[start : start + self.max_samp]
 
+        if self.advance_audio_transforms:
+            # Speed Perturbation (change of tempo)
+            if torch.rand(()) < 0.2:
+                speed = torch.empty(()).uniform_(0.95, 1.05).item()
+                new_length = max(1, round(wav.shape[-1] / speed))
+                wav = F.interpolate(
+                    wav[None, None, :],
+                    size=new_length,
+                    mode="linear",
+                    align_corners=False,
+                )[0, 0]
+                # Cutting to fixed length after speed perturbation
+                if wav.shape[-1] > self.max_samp:
+                    start = torch.randint(
+                        0, wav.shape[-1] - self.max_samp + 1, (1,)
+                    ).item()
+                    wav = wav[start : start + self.max_samp]
+
         length = wav.shape[-1]
 
         if self.normalize:
             wav = (wav - wav.mean()) / torch.sqrt(wav.var() + 1e-7)
 
+        if self.advance_audio_transforms:
+            # Random Time Shift
+            if torch.rand(()) < 0.2 and wav.shape[-1] > 1:
+                max_shift = min(round(self.sample_rate * 0.1), wav.shape[-1] - 1)
+                shift = torch.randint(-max_shift, max_shift + 1, (1,)).item()
+                shifted = torch.zeros_like(wav)
+                if shift > 0:
+                    shifted[shift:] = wav[:-shift]
+                elif shift < 0:
+                    shifted[:shift] = wav[-shift:]
+                else:
+                    shifted.copy_(wav)
+                wav = shifted
+
+            # Random Gain in decibels
+            if torch.rand(()) < 0.5:
+                gain_db = torch.empty(()).uniform_(-6.0, 6.0).item()
+                wav = wav * (10 ** (gain_db / 20))
+
+            # Additive random Gaussian Noise
+            if torch.rand(()) < 0.4:
+                snr_db = torch.empty(()).uniform_(20.0, 30.0).item()
+                signal_rms = wav.square().mean().sqrt()
+                noise = torch.randn_like(wav)
+                noise_rms = noise.square().mean().sqrt().clamp_min(1e-12)
+                wav = wav + noise * (
+                    signal_rms / noise_rms * (10 ** (-snr_db / 20))
+                )
+
+            # Random Time Masking (silence)
+            if torch.rand(()) < 0.2 and wav.shape[-1] > 0:
+                mask_length = min(
+                    wav.shape[-1],
+                    max(
+                        1,
+                        round(
+                            self.sample_rate
+                            * torch.empty(()).uniform_(0.05, 0.1).item()
+                        ),
+                    ),
+                )
+                mask_start = torch.randint(
+                    0, wav.shape[-1] - mask_length + 1, (1,)
+                ).item()
+                wav = wav.clone()
+                wav[mask_start : mask_start + mask_length] = 0
+
+        # padding
         wav = F.pad(wav, (0, self.max_samp - length))
         return wav, length
     
