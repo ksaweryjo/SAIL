@@ -20,6 +20,7 @@ class Config:
     # Audio augmentation
     sample_rate: int = 16000
     normalize: bool = True
+    advance_audio_transforms: bool = False
     train_max_sec: float = 9.8133
     val_max_sec: float = 9.6427
     train_max_sec_f: float = 8.192
