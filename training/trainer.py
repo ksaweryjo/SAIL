@@ -33,6 +33,7 @@ class Trainer:
         scheduler: torch.optim.lr_scheduler.LRScheduler | None,
         start_epoch: int = 1,
         best_val_loss: float = float("inf"),
+        epochs_without_improvement: int = 0,
     ) -> None:
         self.model = model
         self.criterion = criterion
@@ -41,6 +42,9 @@ class Trainer:
         self.config = config
         self.start_epoch = start_epoch
         self.best_val_loss = best_val_loss
+        self.epochs_without_improvement = epochs_without_improvement
+        if config.early_stopping and config.early_stopping_patience < 1:
+            raise ValueError("early_stopping_patience must be at least 1")
 
         self.device = config.device
         self.device_type = torch.device(config.device).type
@@ -279,9 +283,12 @@ class Trainer:
             run = self._wandb_run()
             if is_best:
                 self.best_val_loss = val_loss
+                self.epochs_without_improvement = 0
                 if run is not None:
                     run.summary["best_val_loss"] = val_loss
                     run.summary["best_epoch"] = epoch
+            else:
+                self.epochs_without_improvement += 1
 
             save_checkpoint(
                 state={
@@ -296,9 +303,21 @@ class Trainer:
                     ),
                     "val_loss": val_loss,
                     "best_val_loss": self.best_val_loss,
+                    "epochs_without_improvement": self.epochs_without_improvement,
                     "wandb_run_id": run.id if run is not None else None,
                 },
                 checkpoint_dir=self.config.checkpoint_dir,
                 config_name=self.config.name,
                 is_best=is_best,
             )
+
+            if (
+                self.config.early_stopping
+                and self.epochs_without_improvement
+                >= self.config.early_stopping_patience
+            ):
+                print(
+                    f"Early stopping after {self.epochs_without_improvement} "
+                    "epochs without validation loss improvement."
+                )
+                break

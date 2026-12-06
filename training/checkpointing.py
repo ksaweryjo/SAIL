@@ -39,7 +39,7 @@ def load_checkpoint(
     optimizer: Optimizer | None = None,
     scheduler: LRScheduler | None = None,
     criterion: nn.Module | None = None,
-) -> tuple[int, float]:
+) -> tuple[int, float, int]:
     if not os.path.isfile(checkpoint_path):
         raise FileNotFoundError(f"No checkpoint found at {checkpoint_path}")
 
@@ -65,7 +65,8 @@ def load_checkpoint(
             criterion.load_state_dict(criterion_state)
 
     best_val_loss = checkpoint.get("best_val_loss", checkpoint["val_loss"])
-    return checkpoint["epoch"], best_val_loss
+    epochs_without_improvement = checkpoint.get("epochs_without_improvement", 0)
+    return checkpoint["epoch"], best_val_loss, epochs_without_improvement
 
 
 def read_wandb_run_id(checkpoint_path: str | os.PathLike | None) -> str | None:
