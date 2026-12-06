@@ -296,8 +296,8 @@ def resume_from_checkpoint(
     scheduler: torch.optim.lr_scheduler.LambdaLR | None,
     criterion: InfoNCE_Loss,
     device: str,
-) -> tuple[int, float]:
-    epoch, val_loss = load_checkpoint(
+) -> tuple[int, float, int]:
+    epoch, val_loss, epochs_without_improvement = load_checkpoint(
         checkpoint_path=checkpoint_path,
         model=model,
         optimizer=optimizer,
@@ -306,7 +306,7 @@ def resume_from_checkpoint(
     )
     model.to(device)
     print(f"Resumed from epoch {epoch}, best_val_loss: {val_loss:.4f}")
-    return epoch + 1, val_loss
+    return epoch + 1, val_loss, epochs_without_improvement
 
 
 def init_wandb(config: Config, resume_run_id: str | None) -> None:
@@ -346,11 +346,24 @@ def main() -> None:
         scheduler = build_scheduler(optimizer, config, len(train_loader))
 
         if args.resume is not None:
-            start_epoch, best_val_loss = resume_from_checkpoint(
-                args.resume, model, optimizer, scheduler, criterion, config.device
+            (
+                start_epoch,
+                best_val_loss,
+                epochs_without_improvement,
+            ) = resume_from_checkpoint(
+                args.resume,
+                model,
+                optimizer,
+                scheduler,
+                criterion,
+                config.device,
             )
         else:
-            start_epoch, best_val_loss = 1, float("inf")
+            start_epoch, best_val_loss, epochs_without_improvement = (
+                1,
+                float("inf"),
+                0,
+            )
 
         trainer = Trainer(
             config=config,
@@ -360,6 +373,7 @@ def main() -> None:
             scheduler=scheduler,
             start_epoch=start_epoch,
             best_val_loss=best_val_loss,
+            epochs_without_improvement=epochs_without_improvement,
         )
         trainer.fit(train_loader, val_loader)
     finally:

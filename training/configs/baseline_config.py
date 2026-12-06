@@ -47,6 +47,8 @@ class Config:
 
     # Training
     epochs: int = 10
+    early_stopping: bool = True
+    early_stopping_patience: int = 3
     batch_size: int = 32
     use_amp: bool = True # we will default to bf16
     device: str = "cuda" if torch.cuda.is_available() else "cpu"
