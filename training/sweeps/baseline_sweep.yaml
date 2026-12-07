@@ -1,0 +1,73 @@
+program: training/train.py
+command:
+  - ${env}
+  - uv
+  - run
+  - python
+  - -m
+  - training.train
+  - --config
+  - final_config
+
+method: bayes
+metric:
+  name: val/loss
+  goal: minimize
+
+early_terminate:
+  type: hyperband
+  min_iter: 5
+  eta: 3
+
+parameters:
+  # Optimizer
+  lr:
+    distribution: log_uniform_values
+    min: 5e-6
+    max: 5e-4
+  weight_decay:
+    distribution: log_uniform_values
+    min: 1e-5
+    max: 1e-3
+  adam_beta1:
+    distribution: uniform
+    min: 0.85
+    max: 0.99
+  adam_beta2:
+    distribution: uniform
+    min: 0.95
+    max: 0.9999
+  adam_eps:
+    values: [1.0e-8, 1.0e-7]
+  grad_clip_norm:
+    values: [0.5, 1.0, 2.0, 5.0]
+
+  # Learning-rate schedule
+  warmup_epochs:
+    values: [1, 2, 3]
+
+  # Model and loss
+  shared_dim:
+    values: [256, 512]
+  init_temperature:
+    distribution: log_uniform_values
+    min: 0.05
+    max: 0.1
+
+  # Fixed settings
+  epochs:
+    value: 20
+  batch_size:
+    value: 32
+  use_amp:
+    value: true
+  early_stopping:
+    value: true
+  visual_model_name:
+    value: clip
+  freeze_visual_backbone:
+    value: true
+  freeze_audio_backbone:
+    value: false
+  audio_model_name:
+    value: ntu-spml/distilhubert

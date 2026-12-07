@@ -1,5 +1,6 @@
 import argparse
 import importlib
+import os
 from dataclasses import asdict
 from itertools import chain
 from pathlib import Path
@@ -321,8 +322,9 @@ def resume_from_checkpoint(
 def init_wandb(config: Config, resume_run_id: str | None) -> None:
     if not config.use_wandb:
         return
+    is_sweep = bool(os.environ.get("WANDB_SWEEP_ID"))
     wandb.init(
-        name=config.name,
+        name=None if is_sweep else config.name,
         entity=config.wandb_entity,
         project=config.wandb_project,
         group=config.wandb_group,
@@ -331,6 +333,50 @@ def init_wandb(config: Config, resume_run_id: str | None) -> None:
         id=resume_run_id,
         resume="allow",
     )
+
+
+def apply_sweep_config(config: Config) -> Config:
+    run = getattr(wandb, "run", None)
+    if run is None:
+        return config
+
+    sweep = run.config
+    config_fields = (
+        "lr",
+        "weight_decay",
+        "adam_beta1",
+        "adam_beta2",
+        "adam_eps",
+        "grad_clip_norm",
+        "warmup_epochs",
+        "shared_dim",
+        "init_temperature",
+        "hflip_p",
+        "use_ccrop",
+        "epochs",
+        "batch_size",
+        "use_amp",
+        "visual_model_name",
+        "freeze_visual_backbone",
+        "freeze_audio_backbone",
+        "audio_model_name",
+        "early_stopping",
+    )
+    for field_name in config_fields:
+        if field_name in sweep:
+            setattr(config, field_name, sweep[field_name])
+
+    if "crop_scale_min" in sweep:
+        crop_scale_min = float(sweep["crop_scale_min"])
+        if not 0 < crop_scale_min <= 1:
+            raise ValueError("crop_scale_min must be greater than 0 and at most 1")
+        config.crop_scale = (crop_scale_min, 1.0)
+
+    if "use_jitter" in sweep:
+        config.jitter_params = (
+            (0.4, 0.4, 0.2, 0.1) if sweep["use_jitter"] else None
+        )
+    return config
 
 
 def main() -> None:
@@ -348,6 +394,15 @@ def main() -> None:
     init_wandb(config, read_wandb_run_id(args.resume))
 
     try:
+        run = getattr(wandb, "run", None)
+        if config.use_wandb and run is not None:
+            wandb_config = run.config
+            config = apply_sweep_config(config)
+            if os.environ.get("WANDB_SWEEP_ID"):
+                config.name = f"{config.name}_{run.id}"
+                run.name = config.name
+                wandb_config.update({"name": config.name}, allow_val_change=True)
+
         train_loader, val_loader = build_dataloader(config)
         model = build_model(config)
         criterion = build_criterion(config)
