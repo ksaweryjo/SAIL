@@ -1,3 +1,6 @@
+entity: hush-ai
+project: Speech-To-Image-SAIL
+
 program: training/train.py
 command:
   - ${env}
@@ -8,6 +11,8 @@ command:
   - training.train
   - --config
   - final_config
+  - --dataset
+  - flickr
 
 method: bayes
 metric:
