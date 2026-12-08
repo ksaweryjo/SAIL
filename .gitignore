@@ -3,6 +3,9 @@ __pycache__/
 checkpoints/
 wandb/
 tests/
+!tests/
+tests/*
+!tests/test_train_sweep.py
 checkpoints/
 data/
 logs/
