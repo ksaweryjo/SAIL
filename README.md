@@ -154,6 +154,19 @@ On the 10,000-image CIFAR-10 test set, one human-recorded and one TTS-generated 
 
 This is an exploratory result based on a single prompt per class and should not be interpreted as evidence that human speech is generally better than TTS. Accuracy varied substantially by class and prompt. The recordings are available from the [Kaggle dataset](https://www.kaggle.com/datasets/ksaweryjzefowski/spoken-cifar-10-prompts). The notebook uses the `facebook/mms-tts-eng` model for speech synthesis; review its model-card license before use.
 
+### Model parameters and compute
+
+The following profiler results are for a single audio-image pair in BF16. GFLOPs are for one forward pass, estimated with `fvcore` from a synthetic input; unsupported operators may not be counted. Parameter totals cover the model encoders and projection heads, not the learnable temperature in the loss.
+
+| Configuration | Total params (M) | Trainable params (M) | Frozen params (M) | GFLOPs |
+|---|---:|---:|---:|---:|
+| `baseline` | 110.86 | 0.79 | 110.07 | 54.99 |
+| `unfrozen_audio` | 110.86 | 24.28 | 86.58 | 54.99 |
+| `unfrozen_both` | 110.86 | 110.86 | 0.00 | 54.99 |
+| `final_model` | 110.34 | 24.15 | 86.19 | 49.89 |
+
+These are inference-profile measurements, not training-memory estimates; training additionally requires memory for activations, gradients, and optimizer state.
+
 ## Repository layout
 
 ```text
