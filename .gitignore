@@ -2,12 +2,18 @@
 __pycache__/
 checkpoints/
 wandb/
+tests/
+!tests/
+tests/*
+!tests/test_train_sweep.py
 checkpoints/
 data/
 logs/
 *.log
 *.out
 sbatch_*
+pytest.ini
+.pytest_cache/
 
 # MacOS
 .DS_Store
