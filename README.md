@@ -4,7 +4,7 @@
 
 SAIL learns a shared embedding space for **spoken audio and images**. It supports cross-modal retrieval—finding images from spoken queries or audio from images—without converting speech to text, as well as exploratory zero-shot image classification using spoken class prompts.
 
-- **Weights & Biases:** [SAIL project and sweep results](https://forge.coreweave.com/wandb/hush-ai/Speech-To-Image-SAIL/sweeps/uamajyv4/panel/37ew88swb?nw=nwuserksaweryjo)
+- **Weights & Biases:** [SAIL project and sweep results](https://forge.coreweave.com/wandb/hush-ai/Speech-To-Image-SAIL)
 - **CIFAR-10 spoken prompts by me:** [Kaggle dataset](https://www.kaggle.com/datasets/ksaweryjzefowski/spoken-cifar-10-prompts)
 - **Best model weights:** [Proton drive](https://drive.proton.me/urls/9YTXDB9KFG#SIjE2A5eCG9Q)
 
